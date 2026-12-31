@@ -5,20 +5,21 @@ namespace OsatMark.Core.Mapping;
 public readonly record struct Cell(int Row, int Col);
 
 /// <summary>
-/// 标准编号与各视图坐标的唯一换算入口。标准编号按基准方向（缺口左、多孔上）编排；
+/// 标准编号与各视图坐标的唯一换算入口。标准编号按 Mark 视图编排；
 /// 各工程视图只是对行、列做反向。
 /// </summary>
 public sealed class UnitMap
 {
     private readonly Recipe _recipe;
-    private readonly Cell[] _cells;      // 编号序 -> 基准坐标
-    private readonly int[,] _units;      // 基准坐标 -> 标准编号
+    private readonly Cell[] _cells;      // 编号序 -> 内部坐标
+    private readonly int[,] _units;      // 内部坐标 -> 标准编号
     private readonly Cell[] _laserCells; // laser 单元序 -> MARK 视图坐标
 
     public UnitMap(Recipe recipe)
     {
         _recipe = recipe;
-        _cells = Order(recipe.Numbering, Rows, Cols);
+        var mark = recipe.View(ProcessKeys.Mark).Orientation;
+        _cells = Order(recipe.Numbering, Rows, Cols).Select(c => Flip(c, mark)).ToArray();
         _units = new int[Rows, Cols];
         for (var i = 0; i < _cells.Length; i++) _units[_cells[i].Row, _cells[i].Col] = i + recipe.Numbering.StartNo;
         _laserCells = Order(recipe.LaserOrder, Rows, Cols);

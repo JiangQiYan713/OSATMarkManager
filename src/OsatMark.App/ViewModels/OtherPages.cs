@@ -220,6 +220,9 @@ public partial class ProcessEdit(ProcessView v) : ObservableObject
     public string Key { get; } = v.Key;
     public string Name { get; } = v.Name;
     public bool IsFront => Key != ProcessKeys.Mark;
+    /// <summary>新建品种时，尚未单独设置的工程跟随 Mark 的摆放。</summary>
+    public bool FollowsMark { get; set; }
+    public Orientation Orientation => new(Notch.Value, Porous.Value);
     [ObservableProperty] private Choice<NotchSide> _notch = RecipePageViewModel.NotchChoices.First(c => c.Value == v.Orientation.Notch);
     [ObservableProperty] private Choice<PorousSide> _porous = RecipePageViewModel.PorousChoices.First(c => c.Value == v.Orientation.Porous);
     [ObservableProperty] private Choice<Corner> _axis = RecipePageViewModel.CornerChoices.First(c => c.Value == v.AxisOrigin);
@@ -227,7 +230,7 @@ public partial class ProcessEdit(ProcessView v) : ObservableObject
     [ObservableProperty] private bool _required = v.Required;
     [ObservableProperty] private MapScene? _scene;
     [ObservableProperty] private string _problem = "";
-    public ProcessView Build() => new() { Key = Key, Name = Name, Face = Face.Value, Orientation = new(Notch.Value, Porous.Value), AxisOrigin = Axis.Value, Required = IsFront && Required };
+    public ProcessView Build() => new() { Key = Key, Name = Name, Face = Face.Value, Orientation = Orientation, AxisOrigin = Axis.Value, Required = IsFront && Required };
 }
 
 public partial class CodeEdit(UnitCode c) : ObservableObject
@@ -281,20 +284,22 @@ public partial class RecipePageViewModel(AppServices app, Session session) : Pag
     [ObservableProperty] private Choice<Corner> _start = CornerChoices[0];
     [ObservableProperty] private Choice<bool> _direction = DirectionChoices[0];
     [ObservableProperty] private bool _serpentine;
-    [ObservableProperty] private Choice<ResinFace> _referenceFace = FaceChoices[0];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowPreview), nameof(TabSpan))] private int _tab;
-    /// <summary>“各工程方向”页内每个工程自带视图，不再显示下方的公共预览。</summary>
-    public bool ShowPreview => Tab != 2;
-    public int TabSpan => Tab == 2 ? 2 : 1;
+    // 步骤：0 基本  1 Mark 摆放  2 编号规则  3 其它工程方向  4 单元格代码
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowPreview), nameof(TabSpan), nameof(HasNext))] private int _tab;
+    public bool HasNext => Tab < 4;
+    /// <summary>编辑中的 Mark 摆放，是编号和其它工程的基准。</summary>
+    [ObservableProperty] private ProcessEdit? _mark;
+    private ProcessView _markBefore = new();
+    /// <summary>“其它工程方向”页内每个工程自带视图，不再显示下方的公共预览。</summary>
+    public bool ShowPreview => Tab != 3;
+    public int TabSpan => Tab == 3 ? 2 : 1;
     [ObservableProperty] private Choice<Corner> _laserStart = CornerChoices[0];
     [ObservableProperty] private Choice<bool> _laserDirection = DirectionChoices[0];
     [ObservableProperty] private bool _laserSerpentine;
     [ObservableProperty] private MapScene? _scene;
-    [ObservableProperty] private string _previewProcess = ProcessKeys.Db;
     [ObservableProperty] private int? _picked;
     [ObservableProperty] private string _pickedText = "点击任一单元，查看它在各工程中的位置";
     [ObservableProperty] private string _errors = "";
-    public string[] PreviewProcesses { get; } = [.. ProcessKeys.Front, ProcessKeys.Mark];
 
     public override Task ActivateAsync() => Guard(Reload);
 
@@ -314,13 +319,18 @@ public partial class RecipePageViewModel(AppServices app, Session session) : Pag
 
     public override async Task<bool> CanLeaveAsync() => !Dirty || await App.Dialog.ConfirmAsync("配方尚未发布", "切换到其他页面不会丢失，但切换身份或关闭程序会丢失。", "仍然离开", "继续编辑");
 
-    [RelayCommand] private Task New() => Load(Recipe.CreateDefault(), true, 0, "新建品种");
+    [RelayCommand] private async Task New()
+    {
+        if (!await Load(Recipe.CreateDefault(), true, 0, "新建品种")) return;
+        foreach (var p in Processes) p.FollowsMark = p.IsFront;
+    }
+    [RelayCommand] private void Next() => Tab = Math.Min(4, Tab + 1);
     [RelayCommand] private Task Edit(Recipe r) => Load(r, false, r.Version, $"{r.Id}　当前 V{r.Version}");
     [RelayCommand] private Task Copy(Recipe r) => Load(r with { Id = "", JobNos = [], Version = 0 }, true, 0, $"复制自 {r.Id}");
 
-    private async Task Load(Recipe r, bool isNew, int version, string title)
+    private async Task<bool> Load(Recipe r, bool isNew, int version, string title)
     {
-        if (Dirty && !await App.Dialog.ConfirmAsync("放弃当前修改？", "正在编辑的配方尚未发布。", "放弃修改", "继续编辑")) return;
+        if (Dirty && !await App.Dialog.ConfirmAsync("放弃当前修改？", "正在编辑的配方尚未发布。", "放弃修改", "继续编辑")) return false;
         _loading = true;
         foreach (var p in Processes) p.PropertyChanged -= OnPart;
         foreach (var c in Codes) c.PropertyChanged -= OnPart;
@@ -329,37 +339,48 @@ public partial class RecipePageViewModel(AppServices app, Session session) : Pag
         (Rows, Cols, StartNo) = (r.Layout.Rows.ToString(), r.Layout.Cols.ToString(), r.Numbering.StartNo.ToString());
         (Start, Direction, Serpentine) = (Pick(CornerChoices, r.Numbering.Start), Pick(DirectionChoices, r.Numbering.AlongRowFirst), r.Numbering.Serpentine);
         (LaserStart, LaserDirection, LaserSerpentine) = (Pick(CornerChoices, r.LaserOrder.Start), Pick(DirectionChoices, r.LaserOrder.AlongRowFirst), r.LaserOrder.Serpentine);
-        ReferenceFace = Pick(FaceChoices, r.ReferenceFace);
         Processes.Clear();
-        foreach (var p in r.Processes) { var e = new ProcessEdit(p with { Face = r.FaceOf(p) }); e.PropertyChanged += OnPart; Processes.Add(e); }
+        // Mark 是基准，排在最前。
+        foreach (var p in r.Processes.OrderBy(p => p.Key != ProcessKeys.Mark)) { var e = new ProcessEdit(p with { Face = r.FaceOf(p) }); e.PropertyChanged += OnPart; Processes.Add(e); }
+        Mark = Processes[0];
+        _markBefore = Mark.Build();
         Codes.Clear();
         foreach (var c in r.Codes) AddCode(c);
         _loading = false;
         Editing = true;
         Picked = null;
         _original = JsonText();
+        Tab = 0;
         Refresh();
+        return true;
     }
 
     private static Choice<T> Pick<T>(Choice<T>[] all, T v) => all.First(c => Equals(c.Value, v));
     private void OnPart(object? s, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(ProcessEdit.Scene) or nameof(ProcessEdit.Problem)) return; // 由 Refresh 写入
+        if (_loading) return;
         Errors = Notice = "";
+        if (s == Mark) SyncWithMark();
+        else if (s is ProcessEdit p && e.PropertyName != nameof(ProcessEdit.Required)) p.FollowsMark = false;
         Refresh();
     }
 
-    // 基准面改变时，原本与基准一致的工程随之改变；原本矛盾的不动，改完基准后它自然就一致了。
-    partial void OnReferenceFaceChanged(Choice<ResinFace>? oldValue, Choice<ResinFace> newValue)
+    /// <summary>
+    /// Mark 摆放改变后：未单独设置的工程照搬；已设置的保留其方向，只更新随之改变的树脂面。
+    /// 原本就矛盾的不动，留给操作者核对。
+    /// </summary>
+    private void SyncWithMark()
     {
-        if (_loading || oldValue is null || newValue is null) return;
+        var now = Mark!.Build();
         _loading = true;
-        foreach (var p in Processes)
+        foreach (var p in Processes.Where(p => p.IsFront))
         {
-            var o = new Orientation(p.Notch.Value, p.Porous.Value);
-            if (p.Face.Value == Recipe.ExpectedFace(oldValue.Value, o)) p.Face = Pick(FaceChoices, Recipe.ExpectedFace(newValue.Value, o));
+            if (p.FollowsMark) (p.Notch, p.Porous, p.Face, p.Axis) = (Mark.Notch, Mark.Porous, Mark.Face, Mark.Axis);
+            else if (p.Face.Value == Recipe.ExpectedFace(_markBefore, p.Orientation)) p.Face = Pick(FaceChoices, Recipe.ExpectedFace(now, p.Orientation));
         }
         _loading = false;
+        _markBefore = now;
     }
 
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
@@ -367,7 +388,7 @@ public partial class RecipePageViewModel(AppServices app, Session session) : Pag
         base.OnPropertyChanged(e);
         if (e.PropertyName is nameof(Id) or nameof(Package) or nameof(Pins) or nameof(Jobs) or nameof(Rows) or nameof(Cols) or nameof(EditTitle)) Errors = Notice = "";
         if (e.PropertyName is nameof(Rows) or nameof(Cols) or nameof(StartNo) or nameof(Start) or nameof(Direction) or nameof(Serpentine)
-            or nameof(LaserStart) or nameof(LaserDirection) or nameof(LaserSerpentine) or nameof(PreviewProcess) or nameof(ReferenceFace) or nameof(Tab)) Refresh();
+            or nameof(LaserStart) or nameof(LaserDirection) or nameof(LaserSerpentine) or nameof(Tab)) Refresh();
     }
 
     private static int Int(string s, string name) => int.TryParse(s.Trim(), out var v) ? v : throw new UserFacingException($"{name}必须是数字");
@@ -379,22 +400,20 @@ public partial class RecipePageViewModel(AppServices app, Session session) : Pag
         Layout = _layout with { Rows = Int(Rows, "行数"), Cols = Int(Cols, "列数") },
         Numbering = new(Start.Value, Direction.Value, Serpentine, Int(StartNo, "起始号")),
         LaserOrder = new(LaserStart.Value, LaserDirection.Value, LaserSerpentine),
-        ReferenceFace = ReferenceFace.Value,
         Processes = Processes.Select(p => p.Build()).ToList(), Codes = Codes.Select(c => c.Build()).ToList(),
     };
 
     private void Refresh()
     {
-        if (_loading || !Editing || PreviewProcess is null) return;
+        if (_loading || !Editing) return;
         if (!int.TryParse(Rows, out var r) || !int.TryParse(Cols, out var c) || r is < 1 or > 255 || c is < 1 or > 255 || !int.TryParse(StartNo, out var n)) return;
         var recipe = new Recipe
         {
             Layout = _layout with { Rows = r, Cols = c }, Numbering = new(Start.Value, Direction.Value, Serpentine, n),
             LaserOrder = new(LaserStart.Value, LaserDirection.Value, LaserSerpentine),
-            ReferenceFace = ReferenceFace.Value,
-            Processes = Processes.Select(p => p.Build()).ToList(), Codes = Codes.Select(x => x.Build()).ToList(),
+                Processes = Processes.Select(p => p.Build()).ToList(), Codes = Codes.Select(x => x.Build()).ToList(),
         };
-        var scene = new MapScene(recipe, PreviewProcess, Samples(recipe, n));
+        var scene = new MapScene(recipe, ProcessKeys.Mark, Samples(recipe, n)) { ShowNumbers = Tab == 2 };
         if (Picked is { } u && !scene.Units.Contains(u)) Picked = null;
         Scene = scene with { Highlight = Picked ?? n };
         foreach (var p in Processes)
@@ -411,7 +430,7 @@ public partial class RecipePageViewModel(AppServices app, Session session) : Pag
     }
 
     /// <summary>编辑代码时，在预览中放入每种代码的样例。</summary>
-    private Dictionary<int, string> Samples(Recipe r, int start) => Tab != 3 ? [] :
+    private Dictionary<int, string> Samples(Recipe r, int start) => Tab != 4 ? [] :
         r.Codes.Where(c => !c.IsGood && c.Code != "").DistinctBy(c => c.Code).Take(Math.Max(0, (r.Layout.UnitCount - 1) / 2))
             .Select((c, i) => (Unit: start + 2 + i * 2, c.Code)).Where(x => x.Unit < start + r.Layout.UnitCount).ToDictionary(x => x.Unit, x => x.Code);
 

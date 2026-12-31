@@ -224,7 +224,7 @@ public sealed class FileStore : ILotRepository, IRecipeRepository, ILotResolver
         var v = version ?? Versions(dir).LastOrDefault();
         var r = v == 0 ? null : JsonFile.Read<Recipe>(Path.Combine(dir, $"v{v:0000}.json"));
         if (r is { Schema: > Recipe.CurrentSchema }) throw new UserFacingException("该配方由更新版本的软件创建，请先升级本机程序");
-        return r;
+        return r?.Upgrade();
     }
 
     public Task<Recipe?> LoadAsync(string id, int? version = null) => Run(() => ReadRecipe(RecipeDir(id), version));

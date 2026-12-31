@@ -10,7 +10,7 @@ using OsatMark.Core.Model;
 namespace OsatMark.App.Controls;
 
 public sealed record MapScene(Recipe Recipe, string Process, IReadOnlyDictionary<int, string> Codes,
-    IReadOnlySet<int>? Changed = null, bool LaserMask = false, int? Highlight = null)
+    IReadOnlySet<int>? Changed = null, bool LaserMask = false, int? Highlight = null, bool ShowNumbers = false)
 {
     public UnitMap Units { get; } = new(Recipe);
     public ProcessView View { get; } = Recipe.View(Process);
@@ -115,6 +115,8 @@ public sealed class LeadframeView : Control
                 if (symbol) DrawSymbol(g, def!.Shape, BrushOf(def.Color), rect);
                 else if (!good && Math.Min(cw, ch) >= 12)
                     Text(g, s.LaserMask ? "×" : def is null ? "?" : code.TrimStart('0'), Math.Min(s.LaserMask ? 20 : 13, cw * .52), Brushes.White, rect.Center, true);
+                if (good && s.ShowNumbers && cw >= 20 && ch >= 12)
+                    Text(g, unit.ToString(), Math.Min(11, cw * .4), Muted, rect.Center);
                 if (s.Changed?.Contains(unit) == true) g.DrawRectangle(null, ChangedPen, rect.Deflate(1.5));
             }
 
