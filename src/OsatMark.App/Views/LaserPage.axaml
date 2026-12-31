@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:OsatMark.App.ViewModels" xmlns:c="using:OsatMark.App.Controls" xmlns:v="using:OsatMark.App.Views" xmlns:s="using:OsatMark.Core.Storage" xmlns:m="using:OsatMark.Core.Model" xmlns:l="using:OsatMark.Core.Laser" x:Class="OsatMark.App.Views.LaserPage" x:DataType="vm:LaserPageViewModel">
+  <Grid ColumnDefinitions="440,14,*">
+    <ScrollViewer>
+      <StackPanel Spacing="14">
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="h2" Text="laser 连接" />
+            <StackPanel><TextBlock Classes="label" Text="IP 地址" /><TextBox Text="{Binding Host}" InputMethod.IsInputMethodEnabled="False" /></StackPanel>
+            <Grid ColumnDefinitions="*,14,*">
+              <StackPanel><TextBlock Classes="label" Text="端口" /><TextBox Text="{Binding Port}" InputMethod.IsInputMethodEnabled="False" /></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="超时（毫秒）" /><TextBox Text="{Binding Timeout}" InputMethod.IsInputMethodEnabled="False" /></StackPanel>
+            </Grid>
+            <TextBlock Text="{Binding Notice}" FontWeight="Bold" MinHeight="22" TextWrapping="Wrap" />
+            <Grid ColumnDefinitions="*,10,*">
+              <Button HorizontalAlignment="Stretch" Content="测试连接" Command="{Binding TestCommand}" /><Button Grid.Column="2" Classes="primary" HorizontalAlignment="Stretch" Content="保存设置" Command="{Binding SaveCommand}" />
+            </Grid>
+            <TextBlock Classes="muted" FontSize="13" Text="测试只读取程序编号，不会改变 laser。" />
+          </StackPanel>
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="h2" Text="完工信号（可选）" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="留空时由 OP 点击“打标完成”。拿到说明书后填写查询命令，即可在完工后自动恢复为 1。" />
+            <StackPanel><TextBlock Classes="label" Text="状态查询命令" /><TextBox Text="{Binding Query}" InputMethod.IsInputMethodEnabled="False" /></StackPanel>
+            <StackPanel><TextBlock Classes="label" Text="打标中的应答（正则）" /><TextBox Text="{Binding BusyPattern}" InputMethod.IsInputMethodEnabled="False" /></StackPanel>
+            <StackPanel><TextBlock Classes="label" Text="已完成的应答（正则）" /><TextBox Text="{Binding DonePattern}" InputMethod.IsInputMethodEnabled="False" /></StackPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+    <Border Grid.Column="2" Classes="card">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Classes="h2" Text="通讯记录" Margin="0,0,0,10" />
+        <ScrollViewer>
+          <ItemsControl ItemsSource="{Binding Lines}">
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" FontFamily="Consolas, DejaVu Sans Mono, monospace, WenQuanYi Zen Hei" FontSize="13" Margin="0,0,0,6" /></DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

@@ -1,0 +1,10 @@
+bin/
+obj/
+publish/
+data/
+logs/
+state/
+*.user
+.vs/
+TestResults/
+config.yml

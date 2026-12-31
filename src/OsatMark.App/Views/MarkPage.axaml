@@ -1,0 +1,87 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:OsatMark.App.ViewModels" xmlns:c="using:OsatMark.App.Controls" xmlns:v="using:OsatMark.App.Views" xmlns:s="using:OsatMark.Core.Storage" xmlns:m="using:OsatMark.Core.Model" xmlns:l="using:OsatMark.Core.Laser" x:Class="OsatMark.App.Views.MarkPage" x:DataType="vm:MarkPageViewModel">
+  <Grid ColumnDefinitions="330,14,*">
+    <DockPanel>
+      <Border Classes="card" DockPanel.Dock="Top" Margin="0,0,0,12">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="label" Text="扫描 LF 条码，或输入 SPL No" Margin="0" />
+          <TextBox Text="{Binding Query}" IsEnabled="{Binding !Pending}" InputMethod.IsInputMethodEnabled="False">
+            <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding LoadCommand}" /></TextBox.KeyBindings>
+          </TextBox>
+          <Button Classes="primary" HorizontalAlignment="Stretch" Content="查找并核对" IsEnabled="{Binding !Pending}" Command="{Binding LoadCommand}" />
+        </StackPanel>
+      </Border>
+      <Border Classes="card">
+        <ScrollViewer>
+          <StackPanel Spacing="14">
+            <StackPanel><TextBlock Classes="label" Text="SPL No（请与实物核对）" /><TextBlock Classes="h1" Text="{Binding SplText}" TextWrapping="Wrap" /></StackPanel>
+            <StackPanel><TextBlock Classes="label" Text="laser 当前程序" /><TextBlock Classes="h1" Text="{Binding JobText}" /></StackPanel>
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,14,Auto">
+              <StackPanel><TextBlock Classes="label" Text="品种" /><TextBlock FontWeight="Bold" Text="{Binding RecipeText}" TextWrapping="Wrap" /></StackPanel>
+              <StackPanel Grid.Column="1"><TextBlock Classes="label" Text="批次" /><TextBlock FontWeight="Bold" Text="{Binding LotText}" TextWrapping="Wrap" /></StackPanel>
+              <StackPanel Grid.Row="2"><TextBlock Classes="label" Text="跳过 / 单元总数" /><TextBlock FontWeight="Bold" Text="{Binding SkipText}" /></StackPanel>
+              <StackPanel Grid.Row="2" Grid.Column="1"><TextBlock Classes="label" Text="已执行" /><TextBlock FontWeight="Bold" Text="{Binding CountText}" /></StackPanel>
+            </Grid>
+            <Button HorizontalAlignment="Stretch" Content="重新读取程序和数据" IsEnabled="{Binding !Pending}" Command="{Binding RereadCommand}" />
+            <StackPanel IsVisible="{Binding Checks.Count}">
+              <TextBlock Classes="label" Text="命令核对" />
+              <ItemsControl ItemsSource="{Binding Checks}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="l:CommandCheck">
+                    <Grid ColumnDefinitions="22,*,Auto" Margin="0,4">
+                      <TextBlock Text="✓" Foreground="{DynamicResource Ok}" IsVisible="{Binding Passed}" /><TextBlock Text="×" FontWeight="Bold" Foreground="{DynamicResource Danger}" IsVisible="{Binding !Passed}" />
+                      <TextBlock Grid.Column="1" FontSize="14" Text="{Binding Name}" /><TextBlock Grid.Column="2" FontSize="14" Classes="muted" Text="{Binding Detail}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </DockPanel>
+    <Border Grid.Column="2" Classes="card">
+      <DockPanel>
+        <Grid DockPanel.Dock="Bottom" RowDefinitions="Auto,Auto" Margin="0,12,0,0">
+          <Grid ColumnDefinitions="*,14,220">
+            <StackPanel>
+              <TextBlock Classes="label" Text="将要发送的命令（1=打标，0=跳过）" />
+              <TextBox Text="{Binding Command, Mode=OneWay}" IsReadOnly="True" Focusable="False" TextWrapping="Wrap" Height="116" FontFamily="Consolas, DejaVu Sans Mono, monospace" FontSize="13" VerticalContentAlignment="Top" />
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock Classes="label" Text="laser 返回值" />
+              <TextBox Text="{Binding Response, Mode=OneWay}" IsReadOnly="True" Focusable="False" TextWrapping="Wrap" Height="116" FontFamily="Consolas, DejaVu Sans Mono, monospace, WenQuanYi Zen Hei" FontSize="17" VerticalContentAlignment="Top" />
+            </StackPanel>
+          </Grid>
+          <Panel Grid.Row="1" Margin="0,12,0,0">
+            <Button Classes="primary big" HorizontalAlignment="Stretch" IsVisible="{Binding !Pending}" Content="发送到 laser" Command="{Binding SendCommand}" />
+            <Grid ColumnDefinitions="Auto,12,*" IsVisible="{Binding Pending}">
+              <Button Classes="danger big" Content="中止并恢复" Command="{Binding AbortCommand}" />
+              <Button Grid.Column="2" Classes="primary big" HorizontalAlignment="Stretch" Content="打标完成，全部恢复为 1" Command="{Binding CompleteCommand}" />
+            </Grid>
+          </Panel>
+        </Grid>
+        <Border DockPanel.Dock="Top" Background="{DynamicResource AccentSoft}" CornerRadius="6" Padding="16,12" Margin="0,0,0,10" IsVisible="{Binding Pending}">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="h2" Text="跳过设置已在 laser 中，打标结束后必须恢复" />
+            <TextBlock Text="{Binding PendingText}" TextWrapping="Wrap" />
+            <TextBlock Text="正在等待 laser 完工信号，收到后自动恢复。" IsVisible="{Binding AutoComplete}" />
+          </StackPanel>
+        </Border>
+        <Border DockPanel.Dock="Top" Background="{DynamicResource DangerSoft}" CornerRadius="6" Padding="16,12" Margin="0,0,0,10" IsVisible="{Binding Blockers, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <StackPanel Spacing="4"><TextBlock Classes="h2" Foreground="{DynamicResource Danger}" Text="禁止发送" /><TextBlock Text="{Binding Blockers}" TextWrapping="Wrap" /></StackPanel>
+        </Border>
+        <Border DockPanel.Dock="Top" Background="{DynamicResource WarnSoft}" CornerRadius="6" Padding="16,12" Margin="0,0,0,10" IsVisible="{Binding Warnings, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <StackPanel Spacing="4"><TextBlock Classes="h2" Foreground="{DynamicResource Warn}" Text="请留意" /><TextBlock Text="{Binding Warnings}" TextWrapping="Wrap" /></StackPanel>
+        </Border>
+        <TextBlock DockPanel.Dock="Top" Foreground="{DynamicResource Ok}" FontWeight="Bold" Text="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <Panel>
+          <c:LeadframeView Scene="{Binding Scene}" />
+          <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" IsVisible="{Binding Scene, Converter={x:Static ObjectConverters.IsNull}}">
+            <TextBlock Classes="h1" Text="扫描 LF 条码" HorizontalAlignment="Center" IsVisible="{Binding !Pending}" />
+            <TextBlock Classes="muted" Text="程序会自动读取 laser 程序编号并核对品种。" IsVisible="{Binding !Pending}" />
+          </StackPanel>
+        </Panel>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

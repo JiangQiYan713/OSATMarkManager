@@ -1,0 +1,78 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Styles.Resources>
+    <SolidColorBrush x:Key="Ink" Color="#17212B" />
+    <SolidColorBrush x:Key="Muted" Color="#526170" />
+    <SolidColorBrush x:Key="Line" Color="#D3DBE1" />
+    <SolidColorBrush x:Key="Page" Color="#EDF1F4" />
+    <SolidColorBrush x:Key="Accent" Color="#0B6E99" />
+    <SolidColorBrush x:Key="AccentSoft" Color="#E1EFF5" />
+    <SolidColorBrush x:Key="Danger" Color="#B42318" />
+    <SolidColorBrush x:Key="DangerSoft" Color="#FDECEA" />
+    <SolidColorBrush x:Key="Warn" Color="#8A5200" />
+    <SolidColorBrush x:Key="WarnSoft" Color="#FFF3DC" />
+    <SolidColorBrush x:Key="Ok" Color="#1B7A46" />
+    <x:Double x:Key="ControlContentThemeFontSize">15</x:Double>
+  </Styles.Resources>
+
+  <Style Selector="Window">
+    <Setter Property="FontFamily" Value="Microsoft YaHei UI, Microsoft YaHei, Noto Sans CJK SC, WenQuanYi Zen Hei" />
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    <Setter Property="Background" Value="{DynamicResource Page}" />
+  </Style>
+
+  <Style Selector="Button">
+    <Setter Property="MinHeight" Value="44" />
+    <Setter Property="Padding" Value="16,8" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="White" />
+    <Setter Property="BorderBrush" Value="#B9C5CE" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.primary">
+    <Setter Property="Background" Value="{DynamicResource Accent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#095A7E" /><Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#074762" /><Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#E3E8EC" /><Setter Property="Foreground" Value="#6E7B87" /><Setter Property="BorderBrush" Value="#D3DBE1" />
+  </Style>
+  <Style Selector="Button.big"><Setter Property="MinHeight" Value="64" /><Setter Property="FontSize" Value="19" /></Style>
+  <Style Selector="Button.danger"><Setter Property="Foreground" Value="{DynamicResource Danger}" /><Setter Property="BorderBrush" Value="{DynamicResource Danger}" /></Style>
+  <Style Selector="Button.active">
+    <Setter Property="Background" Value="{DynamicResource AccentSoft}" /><Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+    <Setter Property="BorderThickness" Value="2" /><Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="Button.nav">
+    <Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Foreground" Value="#D5E1EA" />
+    <Setter Property="CornerRadius" Value="0" /><Setter Property="MinHeight" Value="56" /><Setter Property="Padding" Value="18,0" />
+  </Style>
+  <Style Selector="Button.nav:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#24455F" /><Setter Property="Foreground" Value="White" /></Style>
+  <Style Selector="Button.nav.active"><Setter Property="Background" Value="{DynamicResource Page}" /><Setter Property="Foreground" Value="{DynamicResource Ink}" /></Style>
+  <Style Selector="Button.nav.active:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource Page}" /><Setter Property="Foreground" Value="{DynamicResource Ink}" /></Style>
+  <Style Selector="Button.nav:disabled /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="#D5E1EA" /></Style>
+  <Style Selector="Button.row"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Margin" Value="0,0,0,6" /></Style>
+
+  <Style Selector="TextBox"><Setter Property="MinHeight" Value="44" /><Setter Property="VerticalContentAlignment" Value="Center" /><Setter Property="CornerRadius" Value="6" /></Style>
+  <Style Selector="ComboBox"><Setter Property="MinHeight" Value="44" /><Setter Property="CornerRadius" Value="6" /><Setter Property="HorizontalAlignment" Value="Stretch" /></Style>
+  <Style Selector="ComboBoxItem"><Setter Property="MinHeight" Value="44" /></Style>
+  <Style Selector="CheckBox"><Setter Property="MinHeight" Value="32" /><Setter Property="Padding" Value="8,0,0,0" /><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
+
+  <Style Selector="Border.card">
+    <Setter Property="Background" Value="White" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="8" /><Setter Property="Padding" Value="16" />
+  </Style>
+  <Style Selector="TextBlock.h1"><Setter Property="FontSize" Value="24" /><Setter Property="FontWeight" Value="Bold" /></Style>
+  <Style Selector="TextBlock.h2"><Setter Property="FontSize" Value="17" /><Setter Property="FontWeight" Value="Bold" /></Style>
+  <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="{DynamicResource Muted}" /></Style>
+  <Style Selector="TextBlock.label"><Setter Property="Foreground" Value="{DynamicResource Muted}" /><Setter Property="FontSize" Value="14" /><Setter Property="Margin" Value="0,0,0,4" /></Style>
+</Styles>

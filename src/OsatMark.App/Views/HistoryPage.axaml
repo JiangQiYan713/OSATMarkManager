@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:OsatMark.App.ViewModels" xmlns:c="using:OsatMark.App.Controls" xmlns:v="using:OsatMark.App.Views" xmlns:s="using:OsatMark.Core.Storage" xmlns:m="using:OsatMark.Core.Model" xmlns:l="using:OsatMark.Core.Laser" x:Class="OsatMark.App.Views.HistoryPage" x:DataType="vm:HistoryPageViewModel">
+  <Grid ColumnDefinitions="290,14,*">
+    <DockPanel>
+      <Border Classes="card" DockPanel.Dock="Top" Margin="0,0,0,12">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="label" Margin="0" Text="扫码或输入 Lot No / Key No / SPL No" />
+          <TextBox Text="{Binding Query}" InputMethod.IsInputMethodEnabled="False"><TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding OpenCommand}" /></TextBox.KeyBindings></TextBox>
+          <Button Classes="primary" HorizontalAlignment="Stretch" Content="查询" Command="{Binding OpenCommand}" />
+        </StackPanel>
+      </Border>
+      <Border Classes="card" Padding="12">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Classes="h2" Text="最近批次" Margin="0,0,0,10" />
+          <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Recent}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:LotSummary">
+                  <Button Classes="row" Command="{Binding $parent[UserControl].((vm:HistoryPageViewModel)DataContext).OpenRecentCommand}" CommandParameter="{Binding}">
+                    <StackPanel>
+                      <TextBlock Text="{Binding LotNo}" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="muted" FontSize="13"><Run Text="不良 " /><Run Text="{Binding Defects}" /><Run Text=" · 打标 " /><Run Text="{Binding Executed}" /><Run Text="/" /><Run Text="{Binding Frames}" /></TextBlock>
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </DockPanel>
+    <Border Grid.Column="2" Classes="card">
+      <Panel>
+        <TextBlock Classes="h1" Text="选择批次查看履历" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasLot}" />
+        <DockPanel IsVisible="{Binding HasLot}">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,170,10,Auto" Margin="0,0,0,12">
+            <TextBlock Classes="h2" Text="{Binding Header}" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Spls}" SelectedItem="{Binding SplFilter}" />
+            <Button Grid.Column="3" Content="导出 CSV" Command="{Binding ExportCommand}" />
+          </Grid>
+          <ListBox ItemsSource="{Binding Rows}" Background="Transparent">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:HistoryRow">
+                <Grid ColumnDefinitions="175,190,*" Margin="0,4">
+                  <StackPanel><TextBlock Text="{Binding Time}" /><TextBlock Classes="muted" FontSize="13" Text="{Binding E.Station}" /></StackPanel>
+                  <StackPanel Grid.Column="1"><TextBlock Text="{Binding Who}" TextWrapping="Wrap" /><TextBlock Classes="muted" FontSize="13" Text="{Binding E.Process}" /></StackPanel>
+                  <StackPanel Grid.Column="2">
+                    <TextBlock TextWrapping="Wrap"><Run Text="{Binding E.Action}" FontWeight="Bold" /><Run Text="  " /><Run Text="{Binding E.SplNo}" /><Run Text="  " /><Run Text="{Binding E.Detail}" /></TextBlock>
+                    <TextBlock Classes="muted" FontSize="13" Text="{Binding Units}" TextWrapping="Wrap" IsVisible="{Binding HasUnits}" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Panel>
+    </Border>
+  </Grid>
+</UserControl>

@@ -1,0 +1,20 @@
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:OsatMark.App.ViewModels" xmlns:v="using:OsatMark.App.Views"
+             x:Class="OsatMark.App.App" RequestedThemeVariant="Light">
+  <Application.DataTemplates>
+    <DataTemplate DataType="vm:MapPageViewModel"><v:MapPage /></DataTemplate>
+    <DataTemplate DataType="vm:MarkPageViewModel"><v:MarkPage /></DataTemplate>
+    <DataTemplate DataType="vm:HistoryPageViewModel"><v:HistoryPage /></DataTemplate>
+    <DataTemplate DataType="vm:StoragePageViewModel"><v:StoragePage /></DataTemplate>
+    <DataTemplate DataType="vm:LaserPageViewModel"><v:LaserPage /></DataTemplate>
+    <DataTemplate DataType="vm:RecipePageViewModel"><v:RecipePage /></DataTemplate>
+  </Application.DataTemplates>
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="#0B6E99" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <StyleInclude Source="avares://OsatMarkManager/Theme.axaml" />
+  </Application.Styles>
+</Application>

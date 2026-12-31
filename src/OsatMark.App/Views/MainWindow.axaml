@@ -1,0 +1,84 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:OsatMark.App.ViewModels" xmlns:c="using:OsatMark.App.Controls" xmlns:v="using:OsatMark.App.Views" xmlns:s="using:OsatMark.Core.Storage" xmlns:m="using:OsatMark.Core.Model" xmlns:l="using:OsatMark.Core.Laser" x:Class="OsatMark.App.Views.MainWindow" x:DataType="vm:ShellViewModel"
+        Title="OSAT Mark 不良品跳过管理" Icon="avares://OsatMarkManager/Assets/app.ico" Width="1280" Height="984" MinWidth="1024" MinHeight="700" WindowState="Maximized">
+  <Panel>
+    <DockPanel IsEnabled="{Binding !Dialog.IsOpen}">
+      <Border DockPanel.Dock="Top" Background="#17324A" Height="56" IsVisible="{Binding SignedIn}">
+        <Grid ColumnDefinitions="*,Auto">
+          <ItemsControl ItemsSource="{Binding Nav}" Margin="12,0,0,0">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:NavItem">
+                <Button Classes="nav" Classes.active="{Binding Active}" Content="{Binding Title}"
+                        Command="{Binding $parent[Window].((vm:ShellViewModel)DataContext).GoCommand}" CommandParameter="{Binding}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="{Binding IdentityText}" Foreground="White" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <Button Classes="nav" Content="软键盘" Command="{Binding ToggleKeyboardCommand}" Focusable="False" />
+            <Button Classes="nav" Content="切换身份" Command="{Binding SwitchIdentityCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Border DockPanel.Dock="Bottom" Padding="16,5" Background="White" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Classes="muted" FontSize="13" Text="{Binding StationText}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Grid.Column="1" Classes="muted" FontSize="13" Text="{Binding Version}" />
+        </Grid>
+      </Border>
+      <v:SoftKeyboard x:Name="Keyboard" DockPanel.Dock="Bottom" IsVisible="{Binding KeyboardOpen}" />
+      <Panel>
+        <ContentControl Content="{Binding Page}" IsVisible="{Binding SignedIn}" Margin="14" />
+        <ScrollViewer IsVisible="{Binding !SignedIn}">
+          <StackPanel Width="720" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,24" Spacing="18">
+            <StackPanel>
+              <TextBlock Classes="h1" FontSize="30" Text="不良品跳过管理" />
+              <TextBlock Classes="muted" Text="选择身份后开始" Margin="0,4,0,0" />
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding Roles}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:RoleCard">
+                  <Button Classes="row" MinHeight="66" Command="{Binding $parent[Window].((vm:ShellViewModel)DataContext).PickRoleCommand}" CommandParameter="{Binding}">
+                    <Classes.active><MultiBinding Converter="{x:Static v:Converters.Same}"><Binding /><Binding Path="$parent[Window].((vm:ShellViewModel)DataContext).SelectedRole" /></MultiBinding></Classes.active>
+                    <Grid ColumnDefinitions="150,*">
+                      <TextBlock Text="{Binding Name}" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Description}" FontWeight="Normal" VerticalAlignment="Center" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Grid ColumnDefinitions="*,20,*">
+              <StackPanel IsVisible="{Binding SelectedRole.NeedsProcess}">
+                <TextBlock Classes="label" Text="所属工程" />
+                <ComboBox ItemsSource="{Binding ProcessNames}" SelectedItem="{Binding SelectedProcess}" />
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <TextBlock Classes="label" Text="工号（可扫工牌，也可留空）" />
+                <TextBox Text="{Binding OperatorId}" MaxLength="30" InputMethod.IsInputMethodEnabled="False" />
+              </StackPanel>
+            </Grid>
+            <Button Classes="primary big" HorizontalAlignment="Stretch" Content="进入" Command="{Binding SignInCommand}" />
+          </StackPanel>
+        </ScrollViewer>
+      </Panel>
+    </DockPanel>
+    <Border Background="#99111A22" IsVisible="{Binding Dialog.IsOpen}">
+      <Border Classes="card" Padding="28" Width="640" MaxHeight="800" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Classes="h1" FontSize="22" Text="{Binding Dialog.Title}" TextWrapping="Wrap" />
+          <ItemsControl DockPanel.Dock="Bottom" ItemsSource="{Binding Dialog.Buttons}" Margin="0,22,0,0" HorizontalAlignment="Right">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:DialogButton">
+                <Button Classes.primary="{Binding Primary}" MinHeight="52" MinWidth="104" Margin="8,8,0,0" Content="{Binding Text}"
+                        Command="{Binding $parent[Window].((vm:ShellViewModel)DataContext).Dialog.PickCommand}" CommandParameter="{Binding Index}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <ScrollViewer Margin="0,14,0,0"><SelectableTextBlock Text="{Binding Dialog.Message}" TextWrapping="Wrap" FontSize="16" LineHeight="26" /></ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Border>
+  </Panel>
+</Window>
