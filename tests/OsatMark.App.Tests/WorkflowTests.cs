@@ -96,6 +96,7 @@ public sealed class WorkflowTests : IDisposable
     {
         Start();
         Shot("01-identity");
+        Assert.Single(_win.FontFamily.FamilyNames); // 回退列表曾导致启动时长时间占满 CPU
 
         await Enter(Role.Admin, id: "ADMIN");
         Click("品种配方");
@@ -106,15 +107,39 @@ public sealed class WorkflowTests : IDisposable
         Assert.NotEqual("", rp.Errors);
         (rp.Id, rp.Package, rp.Pins, rp.Jobs) = ("DEMO-QFN48", "QFN 7x7", "48", "401,403");
         Shot("08-recipe-basic");
-        _win.GetVisualDescendants().OfType<TabControl>().First().SelectedIndex = 2;
-        // WB 旋转 180°，MARK 翻面
-        (rp.Processes[1].Notch, rp.Processes[1].Porous) = (RecipePageViewModel.NotchChoices[1], RecipePageViewModel.PorousChoices[1]);
-        rp.Processes[4].Notch = RecipePageViewModel.NotchChoices[1];
-        rp.PreviewProcess = "WB";
+        var c = (Left: RecipePageViewModel.NotchChoices[0], Right: RecipePageViewModel.NotchChoices[1], Top: RecipePageViewModel.PorousChoices[0],
+            Bottom: RecipePageViewModel.PorousChoices[1], Up: RecipePageViewModel.FaceChoices[0], Down: RecipePageViewModel.FaceChoices[1]);
+        ProcessEdit P(string key) => rp.Processes.First(p => p.Key == key);
+        Click("下一步"); // 2 Mark 摆放
+        Assert.Equal(1, rp.Tab);
+        (P("MARK").Notch, P("MARK").Face) = (c.Right, c.Down);
+        Assert.All(rp.Processes, p => Assert.Equal((c.Right, c.Top, c.Down, ""), (p.Notch, p.Porous, p.Face, p.Problem))); // 新品种先跟随 Mark
+        Shot("19-recipe-mark");
+        Click("下一步"); // 3 编号规则：编号 1 在 Mark 视图左上角
+        Shot("20-recipe-numbering");
+        Click("下一步"); // 4 其它工程方向
+        (P("DB").Notch, P("DB").Face) = (c.Left, c.Up);
+        (P("WB").Porous, P("WB").Face) = (c.Bottom, c.Down); // 相对 Mark 只反一条边，必然是翻面
+        Assert.Contains("树脂面应朝上", P("WB").Problem);
+        await rp.PublishCommand.ExecuteAsync(null);
+        Assert.Contains("WB：与 Mark 的摆放矛盾", rp.Errors);
+        Shot("22-recipe-conflict");
+        P("WB").Face = c.Up;
+        P("MARK").Face = c.Up; // 已单独设置的工程保留方向，只联动树脂面
+        Assert.Equal((c.Left, c.Down, ""), (P("DB").Notch, P("DB").Face, P("DB").Problem));
+        P("MARK").Face = c.Down;
+        Assert.Equal((c.Up, ""), (P("DB").Face, P("DB").Problem));
         Click(Unit(35));
-        Assert.Equal(35, rp.Picked);
-        Assert.Contains("WB X32 Y8", rp.PickedText);
+        Assert.All(rp.Processes, p => Assert.Equal(35, p.Scene!.Highlight));
+        Assert.Contains("Mark X2 Y2", rp.PickedText);
+        Assert.Contains("DB X32 Y2", rp.PickedText);
+        Assert.Contains("WB X2 Y8", rp.PickedText);
         Shot("09-recipe-orientation");
+        Click("下一步"); // 5 单元格代码
+        rp.Codes[2].ShapeChoice = RecipePageViewModel.ShapeChoices[1];
+        rp.Codes[3].ShapeChoice = RecipePageViewModel.ShapeChoices[2];
+        rp.Codes[4].ShapeChoice = RecipePageViewModel.ShapeChoices[3];
+        Shot("21-recipe-codes");
         Click("检查并发布");
         await Answer("发布配方", "发布");
         await Until(() => rp.Notice.StartsWith("已发布"));
@@ -194,8 +219,8 @@ public sealed class WorkflowTests : IDisposable
         await Answer("请确认以下情况", "已知晓，继续发送");
         await Until(() => mk.Pending && !mk.Busy);
         Assert.Equal("1 次", mk.CountText);
-        // MARK 为左右翻面：标准第 1～3 列落在 laser 第 31～33 格。
-        Assert.Equal([31, 32, 33], _sim.Jobs[401].Take(33).Select((on, i) => (on, i)).Where(x => !x.on).Select(x => x.i + 1));
+        // 编号与 laser 都从 Mark 视图左上角开始，所以编号 1～3 就是 laser 第 1～3 格。
+        Assert.Equal([1, 2, 3], _sim.Jobs[401].Take(33).Select((on, i) => (on, i)).Where(x => !x.on).Select(x => x.i + 1));
         Assert.Equal(8, _sim.Jobs[401].Count(on => !on));
         Shot("10-mark-pending");
         Click("打标完成，全部恢复为 1");

@@ -62,6 +62,66 @@ public class MappingTests
                     }
     }
 
+    [Theory]
+    [InlineData(NotchSide.Left, PorousSide.Top, false)]
+    [InlineData(NotchSide.Right, PorousSide.Bottom, false)]
+    [InlineData(NotchSide.Right, PorousSide.Top, true)]
+    [InlineData(NotchSide.Left, PorousSide.Bottom, true)]
+    public void Resin_face_must_match_edges(NotchSide n, PorousSide p, bool turned)
+    {
+        foreach (var reference in Enum.GetValues<ResinFace>())
+            foreach (var face in Enum.GetValues<ResinFace>())
+            {
+                var r = Make.Recipe();
+                r = r with { Processes = r.Processes.Select(v => v.Key == "MARK" ? v with { Face = reference } : v.Key == "WB" ? v with { Orientation = new(n, p), Face = face } : v).ToList() };
+                Assert.Equal((face != reference) == turned, r.Validate().Count == 0);
+            }
+    }
+
+    /// <summary>V0.2 及以前的编号算法：以缺口左、多孔边上为准，独立实现用于核对换算。</summary>
+    private static int OldUnit(NumberingRule rule, int row, int col, int rows, int cols)
+    {
+        if (rule.Start is Corner.BottomLeft or Corner.BottomRight) row = rows - 1 - row;
+        if (rule.Start is Corner.TopRight or Corner.BottomRight) col = cols - 1 - col;
+        var (a, b, n) = rule.AlongRowFirst ? (row, col, cols) : (col, row, rows);
+        return rule.StartNo + a * n + (rule.Serpentine && a % 2 == 1 ? n - 1 - b : b);
+    }
+
+    [Fact]
+    public void Upgrading_an_old_recipe_keeps_every_physical_unit_number()
+    {
+        foreach (var start in Enum.GetValues<Corner>())
+            foreach (var row in new[] { true, false })
+                foreach (var snake in new[] { true, false })
+                    foreach (var mark in new[] { Orientation.Reference, Rot, Mirror, Flip })
+                    {
+                        var rule = new NumberingRule(start, row, snake, 3);
+                        var m = new UnitMap((Make.Recipe(mark: mark) with { Schema = 1, Numbering = rule }).Upgrade());
+                        for (var r = 0; r < 3; r++) for (var c = 0; c < 4; c++)
+                            Assert.Equal(OldUnit(rule, r, c, 3, 4), m.UnitAt(new(r, c), Orientation.Reference));
+                    }
+    }
+
+    [Fact]
+    public async Task Recipe_file_from_v0_1_is_upgraded_when_read()
+    {
+        using var d = new TempDir();
+        Directory.CreateDirectory(Path.Combine(d.Path, "recipes", "_OLD"));
+        await File.WriteAllTextAsync(Path.Combine(d.Path, "recipes", "_OLD", "v0001.json"),
+            """{"schema":1,"id":"OLD","version":1,"processes":[{"key":"MARK","name":"Mark","orientation":{"notch":"Right","porous":"Top"}}],"codes":[{"code":"011","name":"x","color":"#D64545"}]}""");
+        var r = (await new FileStore(d.Path).LoadAsync("OLD", null))!;
+        Assert.Equal((2, Corner.TopRight), (r.Schema, r.Numbering.Start));
+        Assert.Equal(ResinFace.Down, r.FaceOf(r.View("MARK")));
+        Assert.Equal(MarkShape.Fill, r.Codes[0].Shape);
+    }
+
+    [Fact]
+    public void Numbering_starts_at_the_chosen_corner_of_the_mark_view()
+    {
+        foreach (var mark in new[] { Orientation.Reference, Rot, Mirror, Flip })
+            Assert.Equal(new Cell(0, 0), new UnitMap(Make.Recipe(mark: mark)).ToView(1, mark));
+    }
+
     [Fact]
     public void Column_first_serpentine_order()
     {
@@ -90,11 +150,13 @@ public class CommandTests
     }
 
     [Fact]
-    public void Mask_follows_mark_orientation()
+    public void Mask_follows_laser_order_in_mark_view()
     {
         var f = new Frame { Defects = [new() { Unit = 1, Code = "011" }] };
-        Assert.Equal("111111111110", LaserCommand.BuildMask(Make.Recipe(mark: new(NotchSide.Right, PorousSide.Bottom)), f));
-        Assert.Equal("111011111111", LaserCommand.BuildMask(Make.Recipe(mark: new(NotchSide.Right, PorousSide.Top)), f));
+        var r = Make.Recipe(mark: new(NotchSide.Right, PorousSide.Bottom));
+        Assert.Equal("011111111111", LaserCommand.BuildMask(r, f)); // 编号与 laser 顺序相同
+        Assert.Equal("111111111110", LaserCommand.BuildMask(r with { LaserOrder = new(Corner.BottomRight) }, f));
+        Assert.Equal("111011111111", LaserCommand.BuildMask(r with { Numbering = new(Corner.TopRight) }, f));
     }
 
     [Fact]

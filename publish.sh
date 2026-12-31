@@ -7,4 +7,7 @@ for p in App LaserSim; do
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true \
     -p:DebugType=none -p:SatelliteResourceLanguages=zh-Hans
 done
+# 文件名带版本号，版本取自 Directory.Build.props
+version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+for n in OsatMarkManager LaserSim; do mv -f "publish/$n.exe" "publish/$n-v$version.exe"; done
 ls -l publish

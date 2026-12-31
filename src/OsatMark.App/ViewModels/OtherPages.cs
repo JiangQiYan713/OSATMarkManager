@@ -220,11 +220,17 @@ public partial class ProcessEdit(ProcessView v) : ObservableObject
     public string Key { get; } = v.Key;
     public string Name { get; } = v.Name;
     public bool IsFront => Key != ProcessKeys.Mark;
+    /// <summary>新建品种时，尚未单独设置的工程跟随 Mark 的摆放。</summary>
+    public bool FollowsMark { get; set; }
+    public Orientation Orientation => new(Notch.Value, Porous.Value);
     [ObservableProperty] private Choice<NotchSide> _notch = RecipePageViewModel.NotchChoices.First(c => c.Value == v.Orientation.Notch);
     [ObservableProperty] private Choice<PorousSide> _porous = RecipePageViewModel.PorousChoices.First(c => c.Value == v.Orientation.Porous);
     [ObservableProperty] private Choice<Corner> _axis = RecipePageViewModel.CornerChoices.First(c => c.Value == v.AxisOrigin);
+    [ObservableProperty] private Choice<ResinFace> _face = RecipePageViewModel.FaceChoices.First(c => c.Value == v.Face);
     [ObservableProperty] private bool _required = v.Required;
-    public ProcessView Build() => new() { Key = Key, Name = Name, Orientation = new(Notch.Value, Porous.Value), AxisOrigin = Axis.Value, Required = IsFront && Required };
+    [ObservableProperty] private MapScene? _scene;
+    [ObservableProperty] private string _problem = "";
+    public ProcessView Build() => new() { Key = Key, Name = Name, Face = Face.Value, Orientation = Orientation, AxisOrigin = Axis.Value, Required = IsFront && Required };
 }
 
 public partial class CodeEdit(UnitCode c) : ObservableObject
@@ -232,17 +238,27 @@ public partial class CodeEdit(UnitCode c) : ObservableObject
     [ObservableProperty] private string _code = c.Code;
     [ObservableProperty] private string _name = c.Name;
     [ObservableProperty] private string _process = c.Process == "" ? "通用" : c.Process;
-    [ObservableProperty] private string _color = c.Color;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Color))] private Choice<string> _colorChoice = Pick(c.Color);
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Shape))] private Choice<MarkShape> _shapeChoice = RecipePageViewModel.ShapeChoices.First(s => s.Value == c.Shape);
+    public string Color => ColorChoice.Value;
+    public MarkShape Shape => ShapeChoice.Value;
+    /// <summary>预设颜色；配方中原有的其他颜色作为“自定义”保留。</summary>
+    public Choice<string>[] Colors { get; } = RecipePageViewModel.ColorChoices.Contains(Pick(c.Color)) ? RecipePageViewModel.ColorChoices : [.. RecipePageViewModel.ColorChoices, Pick(c.Color)];
+    private static Choice<string> Pick(string color) => RecipePageViewModel.ColorChoices.FirstOrDefault(x => x.Value == color) ?? new(color, "自定义");
     public bool IsGood { get; } = c.IsGood;
     public bool Editable => !IsGood;
     public string[] Processes { get; } = ["通用", .. ProcessKeys.Front];
-    public UnitCode Build() => new() { Code = Code.Trim(), Name = Name.Trim(), Process = Process == "通用" ? "" : Process, Color = Color.Trim(), IsGood = IsGood };
+    public UnitCode Build() => new() { Code = Code.Trim(), Name = Name.Trim(), Process = Process == "通用" ? "" : Process, Color = Color, Shape = Shape, IsGood = IsGood };
 }
 
 public partial class RecipePageViewModel(AppServices app, Session session) : PageViewModel(app, session)
 {
     public static Choice<NotchSide>[] NotchChoices { get; } = [new(NotchSide.Left, "左"), new(NotchSide.Right, "右")];
     public static Choice<PorousSide>[] PorousChoices { get; } = [new(PorousSide.Top, "上"), new(PorousSide.Bottom, "下")];
+    public static Choice<ResinFace>[] FaceChoices { get; } = [new(ResinFace.Up, "朝上"), new(ResinFace.Down, "朝下")];
+    public static Choice<MarkShape>[] ShapeChoices { get; } = [new(MarkShape.Fill, "色块"), new(MarkShape.Triangle, "三角"), new(MarkShape.Cross, "打叉"), new(MarkShape.Circle, "打圈"), new(MarkShape.Square, "方框")];
+    public static Choice<string>[] ColorChoices { get; } = [new("#D64545", "红"), new("#D9822B", "橙"), new("#A67C00", "黄"), new("#2E8B57", "绿"), new("#2A78C2", "蓝"),
+        new("#7E57C2", "紫"), new("#D1478C", "粉"), new("#6B7280", "灰"), new("#1F2933", "黑")];
     public static Choice<Corner>[] CornerChoices { get; } = [new(Corner.TopLeft, "左上"), new(Corner.TopRight, "右上"), new(Corner.BottomLeft, "左下"), new(Corner.BottomRight, "右下")];
     public static Choice<bool>[] DirectionChoices { get; } = [new(true, "先沿行"), new(false, "先沿列")];
 
@@ -268,15 +284,22 @@ public partial class RecipePageViewModel(AppServices app, Session session) : Pag
     [ObservableProperty] private Choice<Corner> _start = CornerChoices[0];
     [ObservableProperty] private Choice<bool> _direction = DirectionChoices[0];
     [ObservableProperty] private bool _serpentine;
+    // 步骤：0 基本  1 Mark 摆放  2 编号规则  3 其它工程方向  4 单元格代码
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowPreview), nameof(TabSpan), nameof(HasNext))] private int _tab;
+    public bool HasNext => Tab < 4;
+    /// <summary>编辑中的 Mark 摆放，是编号和其它工程的基准。</summary>
+    [ObservableProperty] private ProcessEdit? _mark;
+    private ProcessView _markBefore = new();
+    /// <summary>“其它工程方向”页内每个工程自带视图，不再显示下方的公共预览。</summary>
+    public bool ShowPreview => Tab != 3;
+    public int TabSpan => Tab == 3 ? 2 : 1;
     [ObservableProperty] private Choice<Corner> _laserStart = CornerChoices[0];
     [ObservableProperty] private Choice<bool> _laserDirection = DirectionChoices[0];
     [ObservableProperty] private bool _laserSerpentine;
     [ObservableProperty] private MapScene? _scene;
-    [ObservableProperty] private string _previewProcess = ProcessKeys.Db;
     [ObservableProperty] private int? _picked;
     [ObservableProperty] private string _pickedText = "点击任一单元，查看它在各工程中的位置";
     [ObservableProperty] private string _errors = "";
-    public string[] PreviewProcesses { get; } = [.. ProcessKeys.Front, ProcessKeys.Mark];
 
     public override Task ActivateAsync() => Guard(Reload);
 
@@ -296,40 +319,76 @@ public partial class RecipePageViewModel(AppServices app, Session session) : Pag
 
     public override async Task<bool> CanLeaveAsync() => !Dirty || await App.Dialog.ConfirmAsync("配方尚未发布", "切换到其他页面不会丢失，但切换身份或关闭程序会丢失。", "仍然离开", "继续编辑");
 
-    [RelayCommand] private Task New() => Load(Recipe.CreateDefault(), true, 0, "新建品种");
+    [RelayCommand] private async Task New()
+    {
+        if (!await Load(Recipe.CreateDefault(), true, 0, "新建品种")) return;
+        foreach (var p in Processes) p.FollowsMark = p.IsFront;
+    }
+    [RelayCommand] private void Next() => Tab = Math.Min(4, Tab + 1);
     [RelayCommand] private Task Edit(Recipe r) => Load(r, false, r.Version, $"{r.Id}　当前 V{r.Version}");
     [RelayCommand] private Task Copy(Recipe r) => Load(r with { Id = "", JobNos = [], Version = 0 }, true, 0, $"复制自 {r.Id}");
 
-    private async Task Load(Recipe r, bool isNew, int version, string title)
+    private async Task<bool> Load(Recipe r, bool isNew, int version, string title)
     {
-        if (Dirty && !await App.Dialog.ConfirmAsync("放弃当前修改？", "正在编辑的配方尚未发布。", "放弃修改", "继续编辑")) return;
+        if (Dirty && !await App.Dialog.ConfirmAsync("放弃当前修改？", "正在编辑的配方尚未发布。", "放弃修改", "继续编辑")) return false;
         _loading = true;
         foreach (var p in Processes) p.PropertyChanged -= OnPart;
+        foreach (var c in Codes) c.PropertyChanged -= OnPart;
         (_baseVersion, _layout, IsNew, EditTitle) = (version, r.Layout, isNew, title);
         (Id, Package, Pins, Jobs) = (r.Id, r.Package, r.Pins == 0 ? "" : r.Pins.ToString(), string.Join(",", r.JobNos));
         (Rows, Cols, StartNo) = (r.Layout.Rows.ToString(), r.Layout.Cols.ToString(), r.Numbering.StartNo.ToString());
         (Start, Direction, Serpentine) = (Pick(CornerChoices, r.Numbering.Start), Pick(DirectionChoices, r.Numbering.AlongRowFirst), r.Numbering.Serpentine);
         (LaserStart, LaserDirection, LaserSerpentine) = (Pick(CornerChoices, r.LaserOrder.Start), Pick(DirectionChoices, r.LaserOrder.AlongRowFirst), r.LaserOrder.Serpentine);
         Processes.Clear();
-        foreach (var p in r.Processes) { var e = new ProcessEdit(p); e.PropertyChanged += OnPart; Processes.Add(e); }
+        // Mark 是基准，排在最前。
+        foreach (var p in r.Processes.OrderBy(p => p.Key != ProcessKeys.Mark)) { var e = new ProcessEdit(p with { Face = r.FaceOf(p) }); e.PropertyChanged += OnPart; Processes.Add(e); }
+        Mark = Processes[0];
+        _markBefore = Mark.Build();
         Codes.Clear();
-        foreach (var c in r.Codes) Codes.Add(new(c));
+        foreach (var c in r.Codes) AddCode(c);
         _loading = false;
         Editing = true;
         Picked = null;
         _original = JsonText();
+        Tab = 0;
         Refresh();
+        return true;
     }
 
     private static Choice<T> Pick<T>(Choice<T>[] all, T v) => all.First(c => Equals(c.Value, v));
-    private void OnPart(object? s, System.ComponentModel.PropertyChangedEventArgs e) => Refresh();
+    private void OnPart(object? s, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ProcessEdit.Scene) or nameof(ProcessEdit.Problem)) return; // 由 Refresh 写入
+        if (_loading) return;
+        Errors = Notice = "";
+        if (s == Mark) SyncWithMark();
+        else if (s is ProcessEdit p && e.PropertyName != nameof(ProcessEdit.Required)) p.FollowsMark = false;
+        Refresh();
+    }
+
+    /// <summary>
+    /// Mark 摆放改变后：未单独设置的工程照搬；已设置的保留其方向，只更新随之改变的树脂面。
+    /// 原本就矛盾的不动，留给操作者核对。
+    /// </summary>
+    private void SyncWithMark()
+    {
+        var now = Mark!.Build();
+        _loading = true;
+        foreach (var p in Processes.Where(p => p.IsFront))
+        {
+            if (p.FollowsMark) (p.Notch, p.Porous, p.Face, p.Axis) = (Mark.Notch, Mark.Porous, Mark.Face, Mark.Axis);
+            else if (p.Face.Value == Recipe.ExpectedFace(_markBefore, p.Orientation)) p.Face = Pick(FaceChoices, Recipe.ExpectedFace(now, p.Orientation));
+        }
+        _loading = false;
+        _markBefore = now;
+    }
 
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
         if (e.PropertyName is nameof(Id) or nameof(Package) or nameof(Pins) or nameof(Jobs) or nameof(Rows) or nameof(Cols) or nameof(EditTitle)) Errors = Notice = "";
         if (e.PropertyName is nameof(Rows) or nameof(Cols) or nameof(StartNo) or nameof(Start) or nameof(Direction) or nameof(Serpentine)
-            or nameof(LaserStart) or nameof(LaserDirection) or nameof(LaserSerpentine) or nameof(PreviewProcess)) Refresh();
+            or nameof(LaserStart) or nameof(LaserDirection) or nameof(LaserSerpentine) or nameof(Tab)) Refresh();
     }
 
     private static int Int(string s, string name) => int.TryParse(s.Trim(), out var v) ? v : throw new UserFacingException($"{name}必须是数字");
@@ -346,17 +405,22 @@ public partial class RecipePageViewModel(AppServices app, Session session) : Pag
 
     private void Refresh()
     {
-        if (_loading || !Editing || PreviewProcess is null) return;
+        if (_loading || !Editing) return;
         if (!int.TryParse(Rows, out var r) || !int.TryParse(Cols, out var c) || r is < 1 or > 255 || c is < 1 or > 255 || !int.TryParse(StartNo, out var n)) return;
         var recipe = new Recipe
         {
             Layout = _layout with { Rows = r, Cols = c }, Numbering = new(Start.Value, Direction.Value, Serpentine, n),
             LaserOrder = new(LaserStart.Value, LaserDirection.Value, LaserSerpentine),
-            Processes = Processes.Select(p => p.Build()).ToList(), Codes = Codes.Select(x => x.Build()).ToList(),
+                Processes = Processes.Select(p => p.Build()).ToList(), Codes = Codes.Select(x => x.Build()).ToList(),
         };
-        var scene = new MapScene(recipe, PreviewProcess, new Dictionary<int, string>());
+        var scene = new MapScene(recipe, ProcessKeys.Mark, Samples(recipe, n)) { ShowNumbers = Tab == 2 };
         if (Picked is { } u && !scene.Units.Contains(u)) Picked = null;
         Scene = scene with { Highlight = Picked ?? n };
+        foreach (var p in Processes)
+        {
+            p.Scene = new MapScene(recipe, p.Key, new Dictionary<int, string>()) { Highlight = Picked ?? n };
+            p.Problem = recipe.FaceProblem(recipe.View(p.Key)) ?? "";
+        }
         if (Picked is not { } unit) { PickedText = $"蓝框为编号 {n}。点击任一单元，查看它在各工程中的位置"; return; }
         PickedText = $"编号 {unit}：" + string.Join("　", recipe.Processes.Select(p =>
         {
@@ -365,10 +429,16 @@ public partial class RecipePageViewModel(AppServices app, Session session) : Pag
         })) + $"　laser No.{scene.Units.UnitsInLaserOrder().ToList().IndexOf(unit) + 1}";
     }
 
-    public void PickUnit(int unit) { Picked = unit; Refresh(); }
+    /// <summary>编辑代码时，在预览中放入每种代码的样例。</summary>
+    private Dictionary<int, string> Samples(Recipe r, int start) => Tab != 4 ? [] :
+        r.Codes.Where(c => !c.IsGood && c.Code != "").DistinctBy(c => c.Code).Take(Math.Max(0, (r.Layout.UnitCount - 1) / 2))
+            .Select((c, i) => (Unit: start + 2 + i * 2, c.Code)).Where(x => x.Unit < start + r.Layout.UnitCount).ToDictionary(x => x.Unit, x => x.Code);
 
-    [RelayCommand] private void AddCode() => Codes.Add(new(new() { Name = "待定", Color = "#6B7280" }));
-    [RelayCommand] private void RemoveCode(CodeEdit c) => Codes.Remove(c);
+    [RelayCommand] private void PickUnit(int unit) { Picked = unit; Refresh(); }
+
+    private void AddCode(UnitCode c) { var e = new CodeEdit(c); e.PropertyChanged += OnPart; Codes.Add(e); }
+    [RelayCommand] private void NewCode() { AddCode(new() { Name = "待定", Color = "#6B7280" }); Refresh(); }
+    [RelayCommand] private void RemoveCode(CodeEdit c) { c.PropertyChanged -= OnPart; Codes.Remove(c); Refresh(); }
 
     [RelayCommand]
     private Task Publish() => Guard(async () =>

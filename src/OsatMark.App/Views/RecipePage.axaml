@@ -24,7 +24,7 @@
         <TextBlock Classes="h1" Text="选择或新建品种" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !Editing}" />
         <Grid RowDefinitions="Auto,400,*,Auto" IsVisible="{Binding Editing}">
           <TextBlock Classes="h1" Text="{Binding EditTitle}" />
-          <TabControl Grid.Row="1" Margin="-12,4,0,0">
+          <TabControl Grid.Row="1" Grid.RowSpan="{Binding TabSpan}" SelectedIndex="{Binding Tab}" Margin="-12,4,0,0">
             <TabItem Header="1 基本与布局" FontSize="16">
               <ScrollViewer><StackPanel Spacing="12" Margin="0,8,8,0">
                 <Grid ColumnDefinitions="*,14,*,14,140">
@@ -39,16 +39,28 @@
                 </Grid>
               </StackPanel></ScrollViewer>
             </TabItem>
-            <TabItem Header="2 编号规则" FontSize="16">
+            <TabItem Header="2 Mark 摆放" FontSize="16">
+              <ScrollViewer><StackPanel Spacing="10" Margin="0,8,8,0" DataContext="{Binding Mark}" x:DataType="vm:ProcessEdit">
+                <TextBlock Classes="h2" Text="Mark 入料俯视图" />
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="按 LF 送入 Mark 设备时，从上方看到的样子选择。后面的编号规则和其它工程方向都以此为准。" />
+                <Grid ColumnDefinitions="150,12,150,12,150,12,150">
+                  <StackPanel><TextBlock Classes="label" Text="缺口边" /><ComboBox ItemsSource="{x:Static vm:RecipePageViewModel.NotchChoices}" SelectedItem="{Binding Notch}" /></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="多孔边" /><ComboBox ItemsSource="{x:Static vm:RecipePageViewModel.PorousChoices}" SelectedItem="{Binding Porous}" /></StackPanel>
+                  <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="树脂面" /><ComboBox ItemsSource="{x:Static vm:RecipePageViewModel.FaceChoices}" SelectedItem="{Binding Face}" /></StackPanel>
+                  <StackPanel Grid.Column="6"><TextBlock Classes="label" Text="坐标原点" /><ComboBox ItemsSource="{x:Static vm:RecipePageViewModel.CornerChoices}" SelectedItem="{Binding Axis}" /></StackPanel>
+                </Grid>
+              </StackPanel></ScrollViewer>
+            </TabItem>
+            <TabItem Header="3 编号规则" FontSize="16">
               <ScrollViewer><StackPanel Spacing="10" Margin="0,8,8,0">
-                <TextBlock Classes="h2" Text="不良单元编号" /><TextBlock Classes="muted" Text="按基准方向（缺口在左、多孔边在上）定义，所有工程共用同一编号。" />
+                <TextBlock Classes="h2" Text="不良单元编号" /><TextBlock Classes="muted" Text="按下方的 Mark 视图定义，所有工程共用同一编号。" />
                 <Grid ColumnDefinitions="140,14,140,14,120,14,Auto">
                   <StackPanel><TextBlock Classes="label" Text="起始角" /><ComboBox ItemsSource="{x:Static vm:RecipePageViewModel.CornerChoices}" SelectedItem="{Binding Start}" /></StackPanel>
                   <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="方向" /><ComboBox ItemsSource="{x:Static vm:RecipePageViewModel.DirectionChoices}" SelectedItem="{Binding Direction}" /></StackPanel>
                   <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="起始编号" /><TextBox Text="{Binding StartNo}" InputMethod.IsInputMethodEnabled="False" /></StackPanel>
                   <CheckBox Grid.Column="6" Content="蛇形往返" IsChecked="{Binding Serpentine}" VerticalAlignment="Bottom" />
                 </Grid>
-                <TextBlock Classes="h2" Text="laser 单元顺序" Margin="0,8,0,0" /><TextBlock Classes="muted" Text="按 Mark 工程画面中的实际摆放定义，命令从 No.1 开始依次输出。" />
+                <TextBlock Classes="h2" Text="laser 单元顺序" Margin="0,8,0,0" /><TextBlock Classes="muted" Text="同样按 Mark 视图定义，须与 laser 程序中的单元排列一致。命令从 No.1 开始依次输出。" />
                 <Grid ColumnDefinitions="140,14,140,14,Auto">
                   <StackPanel><TextBlock Classes="label" Text="No.1 所在角" /><ComboBox ItemsSource="{x:Static vm:RecipePageViewModel.CornerChoices}" SelectedItem="{Binding LaserStart}" /></StackPanel>
                   <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="方向" /><ComboBox ItemsSource="{x:Static vm:RecipePageViewModel.DirectionChoices}" SelectedItem="{Binding LaserDirection}" /></StackPanel>
@@ -56,46 +68,63 @@
                 </Grid>
               </StackPanel></ScrollViewer>
             </TabItem>
-            <TabItem Header="3 各工程方向" FontSize="16">
-              <ScrollViewer><StackPanel Margin="0,8,8,0">
-                <TextBlock Classes="muted" Text="按操作者面对设备时看到的方向选择，坐标会自动换算。" Margin="0,0,0,8" />
-                <Grid ColumnDefinitions="90,*,10,*,10,*,10,150"><TextBlock Grid.Column="1" Classes="label" Text="缺口边" /><TextBlock Grid.Column="3" Classes="label" Text="多孔边" /><TextBlock Grid.Column="5" Classes="label" Text="坐标原点" /></Grid>
-                <ItemsControl ItemsSource="{Binding Processes}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ProcessEdit">
-                  <Grid ColumnDefinitions="90,*,10,*,10,*,10,150" Margin="0,0,0,6">
-                    <TextBlock FontWeight="Bold" Text="{Binding Name}" VerticalAlignment="Center" />
-                    <ComboBox Grid.Column="1" ItemsSource="{x:Static vm:RecipePageViewModel.NotchChoices}" SelectedItem="{Binding Notch}" />
-                    <ComboBox Grid.Column="3" ItemsSource="{x:Static vm:RecipePageViewModel.PorousChoices}" SelectedItem="{Binding Porous}" />
-                    <ComboBox Grid.Column="5" ItemsSource="{x:Static vm:RecipePageViewModel.CornerChoices}" SelectedItem="{Binding Axis}" />
-                    <CheckBox Grid.Column="7" Content="打标前须确认" IsChecked="{Binding Required}" IsVisible="{Binding IsFront}" />
-                  </Grid>
-                </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
-              </StackPanel></ScrollViewer>
+            <TabItem Header="4 其它工程方向" FontSize="16">
+              <DockPanel Margin="0,8,0,0">
+                <TextBlock DockPanel.Dock="Top" Classes="muted" Text="以 Mark 视图为准，按各工程操作者俯视看到的样子选择，坐标会自动换算。" />
+                <TextBlock DockPanel.Dock="Top" Text="{Binding PickedText}" TextWrapping="Wrap" Margin="0,4,0,8" />
+                <ScrollViewer>
+                  <ItemsControl ItemsSource="{Binding Processes}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ProcessEdit">
+                        <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,10,10">
+                          <StackPanel>
+                            <Grid ColumnDefinitions="*,Auto" Height="34">
+                              <TextBlock Classes="h2" Text="{Binding Name}" VerticalAlignment="Center" />
+                              <CheckBox Grid.Column="1" Content="打标前须确认" IsChecked="{Binding Required}" IsVisible="{Binding IsFront}" />
+                              <TextBlock Grid.Column="1" Classes="muted" Text="基准，在第 2 步修改" IsVisible="{Binding !IsFront}" VerticalAlignment="Center" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,6,*,6,*,6,*" IsEnabled="{Binding IsFront}">
+                              <StackPanel><TextBlock Classes="label" Text="缺口边" /><ComboBox ItemsSource="{x:Static vm:RecipePageViewModel.NotchChoices}" SelectedItem="{Binding Notch}" /></StackPanel>
+                              <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="多孔边" /><ComboBox ItemsSource="{x:Static vm:RecipePageViewModel.PorousChoices}" SelectedItem="{Binding Porous}" /></StackPanel>
+                              <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="树脂面" /><ComboBox ItemsSource="{x:Static vm:RecipePageViewModel.FaceChoices}" SelectedItem="{Binding Face}" /></StackPanel>
+                              <StackPanel Grid.Column="6"><TextBlock Classes="label" Text="坐标原点" /><ComboBox ItemsSource="{x:Static vm:RecipePageViewModel.CornerChoices}" SelectedItem="{Binding Axis}" /></StackPanel>
+                            </Grid>
+                            <TextBlock Foreground="{DynamicResource Danger}" FontSize="13" Text="{Binding Problem}" TextWrapping="Wrap" Margin="0,6,0,0" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <c:LeadframeView Height="230" Margin="0,6,0,0" Scene="{Binding Scene}" Selectable="True" PickCommand="{Binding $parent[UserControl].((vm:RecipePageViewModel)DataContext).PickUnitCommand}" />
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </DockPanel>
             </TabItem>
-            <TabItem Header="4 单元格代码" FontSize="16">
+            <TabItem Header="5 单元格代码" FontSize="16">
               <ScrollViewer><StackPanel Margin="0,8,8,0">
                 <TextBlock Classes="muted" Text="除 001 良品外，所有代码都会跳过打标。" Margin="0,0,0,8" />
                 <ItemsControl ItemsSource="{Binding Codes}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:CodeEdit">
-                  <Grid ColumnDefinitions="90,10,*,10,130,10,120,10,24,10,76" Margin="0,0,0,6" IsEnabled="{Binding Editable}">
+                  <Grid ColumnDefinitions="90,8,*,8,120,8,110,8,110,8,32,8,76" Margin="0,0,0,6" IsEnabled="{Binding Editable}">
                     <TextBox Text="{Binding Code}" MaxLength="6" InputMethod.IsInputMethodEnabled="False" /><TextBox Grid.Column="2" Text="{Binding Name}" MaxLength="30" />
-                    <ComboBox Grid.Column="4" ItemsSource="{Binding Processes}" SelectedItem="{Binding Process}" /><TextBox Grid.Column="6" Text="{Binding Color}" MaxLength="9" InputMethod.IsInputMethodEnabled="False" />
-                    <Border Grid.Column="8" Height="24" CornerRadius="4" BorderBrush="{DynamicResource Line}" BorderThickness="1" Background="{Binding Color, Converter={x:Static v:ColorText.Brush}}" />
-                    <Button Grid.Column="10" Content="删除" IsVisible="{Binding Editable}" Command="{Binding $parent[UserControl].((vm:RecipePageViewModel)DataContext).RemoveCodeCommand}" CommandParameter="{Binding}" />
+                    <ComboBox Grid.Column="4" ItemsSource="{Binding Processes}" SelectedItem="{Binding Process}" />
+                    <ComboBox Grid.Column="6" ItemsSource="{x:Static vm:RecipePageViewModel.ShapeChoices}" SelectedItem="{Binding ShapeChoice}" />
+                    <ComboBox Grid.Column="8" ItemsSource="{Binding Colors}" SelectedItem="{Binding ColorChoice}" />
+                    <c:CodeSymbol Grid.Column="10" Width="30" Height="30" Color="{Binding Color}" Shape="{Binding Shape}" IsVisible="{Binding Editable}" />
+                    <Button Grid.Column="12" Content="删除" IsVisible="{Binding Editable}" Command="{Binding $parent[UserControl].((vm:RecipePageViewModel)DataContext).RemoveCodeCommand}" CommandParameter="{Binding}" />
                   </Grid>
                 </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
-                <Button Content="添加代码" Command="{Binding AddCodeCommand}" />
+                <Button Content="添加代码" Command="{Binding NewCodeCommand}" />
               </StackPanel></ScrollViewer>
             </TabItem>
           </TabControl>
-          <DockPanel Grid.Row="2" Margin="0,10,0,0">
-            <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,130,*">
-              <TextBlock Text="预览工程" VerticalAlignment="Center" Margin="0,0,10,0" /><ComboBox Grid.Column="1" ItemsSource="{Binding PreviewProcesses}" SelectedItem="{Binding PreviewProcess}" />
-              <TextBlock Grid.Column="2" Text="{Binding PickedText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="14,0,0,0" />
-            </Grid>
-            <c:LeadframeView x:Name="Map" Scene="{Binding Scene}" Selectable="True" />
+          <DockPanel Grid.Row="2" Margin="0,10,0,0" IsVisible="{Binding ShowPreview}">
+            <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap"><Run Text="Mark 视图" FontWeight="Bold" /><Run Text="　" /><Run Text="{Binding PickedText}" /></TextBlock>
+            <c:LeadframeView Scene="{Binding Scene}" Selectable="True" PickCommand="{Binding PickUnitCommand}" />
           </DockPanel>
-          <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+          <Grid Grid.Row="3" ColumnDefinitions="*,Auto,10,Auto" Margin="0,8,0,0">
             <StackPanel VerticalAlignment="Center"><TextBlock Foreground="{DynamicResource Danger}" Text="{Binding Errors}" TextWrapping="Wrap" /><TextBlock Foreground="{DynamicResource Ok}" Text="{Binding Notice}" /></StackPanel>
-            <Button Grid.Column="1" Classes="primary big" MinWidth="180" Content="检查并发布" Command="{Binding PublishCommand}" />
+            <Button Grid.Column="1" Classes="big" MinWidth="130" Content="下一步" IsVisible="{Binding HasNext}" Command="{Binding NextCommand}" />
+            <Button Grid.Column="3" Classes="primary big" MinWidth="180" Content="检查并发布" Command="{Binding PublishCommand}" />
           </Grid>
         </Grid>
       </Panel>

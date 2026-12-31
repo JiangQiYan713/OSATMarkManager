@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -9,7 +10,7 @@ using OsatMark.Core.Model;
 namespace OsatMark.App.Controls;
 
 public sealed record MapScene(Recipe Recipe, string Process, IReadOnlyDictionary<int, string> Codes,
-    IReadOnlySet<int>? Changed = null, bool LaserMask = false, int? Highlight = null)
+    IReadOnlySet<int>? Changed = null, bool LaserMask = false, int? Highlight = null, bool ShowNumbers = false)
 {
     public UnitMap Units { get; } = new(Recipe);
     public ProcessView View { get; } = Recipe.View(Process);
@@ -21,6 +22,9 @@ public sealed class LeadframeView : Control
     public static readonly StyledProperty<MapScene?> SceneProperty = AvaloniaProperty.Register<LeadframeView, MapScene?>(nameof(Scene));
     public static readonly StyledProperty<double> ZoomProperty = AvaloniaProperty.Register<LeadframeView, double>(nameof(Zoom), 1);
     public static readonly StyledProperty<bool> SelectableProperty = AvaloniaProperty.Register<LeadframeView, bool>(nameof(Selectable));
+
+    /// <summary>点击单个单元时执行，参数为标准编号。</summary>
+    public static readonly StyledProperty<ICommand?> PickCommandProperty = AvaloniaProperty.Register<LeadframeView, ICommand?>(nameof(PickCommand));
 
     private static readonly IBrush Metal = Brush.Parse("#C9D1D8"), Body = Brush.Parse("#F7F9FA"), Ink = Brush.Parse("#17212B"),
         Muted = Brush.Parse("#5A6875"), Good = Brush.Parse("#E3EFE8"), Skip = Brush.Parse("#2B3640"), Unknown = Brush.Parse("#6B7280");
@@ -42,10 +46,12 @@ public sealed class LeadframeView : Control
     public double Zoom { get => GetValue(ZoomProperty); set => SetValue(ZoomProperty, value); }
     public bool Selectable { get => GetValue(SelectableProperty); set => SetValue(SelectableProperty, value); }
 
+    public ICommand? PickCommand { get => GetValue(PickCommandProperty); set => SetValue(PickCommandProperty, value); }
+
     public event Action<IReadOnlyList<int>, bool>? UnitsSelected;
     public event Action<int?>? UnitHovered;
 
-    private const double Rail = 30, LabelW = 30, LabelH = 20, Side = 26;
+    private const double Rail = 30, LabelW = 30, LabelH = 20, Side = 26, Foot = 22;
 
     // 放在 ScrollViewer 中时可用空间为无限大，因此以父容器视口为基准再乘缩放。
     protected override Size MeasureOverride(Size available)
@@ -61,7 +67,7 @@ public sealed class LeadframeView : Control
         var rows = s.Units.Rows;
         var cols = s.Units.Cols;
         var w = Bounds.Width - LabelW - 4 - Side * 2;
-        var h = Bounds.Height - LabelH - 4 - Rail * 2;
+        var h = Bounds.Height - LabelH - Foot - Rail * 2;
         var cw = Math.Max(2, w / cols);
         var ch = Math.Max(2, h / rows);
         // 单元保持接近方形，不随窗口任意拉伸。
@@ -77,6 +83,9 @@ public sealed class LeadframeView : Control
         if (Scene is not { } s) return;
         var (frame, area, cw, ch) = Layout(s);
         DrawFrame(g, s, frame);
+        var o = s.View.Orientation;
+        Text(g, $"缺口{(o.Notch == NotchSide.Left ? "左" : "右")} · 多孔边{(o.Porous == PorousSide.Top ? "上" : "下")} · 树脂面朝{(s.Recipe.FaceOf(s.View) == ResinFace.Up ? "上" : "下")}",
+            13, Ink, new(frame.Center.X, frame.Bottom + 12), true);
 
         var rows = s.Units.Rows;
         var cols = s.Units.Cols;
@@ -101,9 +110,13 @@ public sealed class LeadframeView : Control
                 var code = s.Codes.GetValueOrDefault(unit, Recipe.GoodCode);
                 var def = s.Recipe.FindCode(code);
                 var good = def is { IsGood: true };
-                g.DrawRectangle(good ? Good : s.LaserMask ? Skip : def is null ? Unknown : BrushOf(def.Color), Grid, rect);
-                if (!good && Math.Min(cw, ch) >= 12)
+                var symbol = !good && !s.LaserMask && def is { Shape: not MarkShape.Fill };
+                g.DrawRectangle(good ? Good : symbol ? Brushes.White : s.LaserMask ? Skip : def is null ? Unknown : BrushOf(def.Color), Grid, rect);
+                if (symbol) DrawSymbol(g, def!.Shape, BrushOf(def.Color), rect);
+                else if (!good && Math.Min(cw, ch) >= 12)
                     Text(g, s.LaserMask ? "×" : def is null ? "?" : code.TrimStart('0'), Math.Min(s.LaserMask ? 20 : 13, cw * .52), Brushes.White, rect.Center, true);
+                if (good && s.ShowNumbers && cw >= 20 && ch >= 12)
+                    Text(g, unit.ToString(), Math.Min(11, cw * .4), Muted, rect.Center);
                 if (s.Changed?.Contains(unit) == true) g.DrawRectangle(null, ChangedPen, rect.Deflate(1.5));
             }
 
@@ -155,6 +168,36 @@ public sealed class LeadframeView : Control
         }
         for (var i = 0; i < l.SquareHoles; i++)
             g.DrawRectangle(Brushes.White, Edge, new Rect(X(Math.Round((i + 1.0) * l.RoundHoles / (l.SquareHoles + 1)) / Math.Max(1, l.RoundHoles)) - 6, porousY - 6, 12, 12));
+    }
+
+    /// <summary>在区域中央绘制代码形状，画面与图例共用。</summary>
+    public static void DrawSymbol(DrawingContext g, MarkShape shape, IBrush brush, Rect area)
+    {
+        var size = Math.Min(area.Width, area.Height);
+        var r = size * .34;
+        var c = area.Center;
+        var pen = new Pen(brush, Math.Max(1.5, size * .13), lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        switch (shape)
+        {
+            case MarkShape.Cross:
+                g.DrawLine(pen, new(c.X - r, c.Y - r), new(c.X + r, c.Y + r));
+                g.DrawLine(pen, new(c.X + r, c.Y - r), new(c.X - r, c.Y + r));
+                break;
+            case MarkShape.Circle: g.DrawEllipse(null, pen, c, r, r); break;
+            case MarkShape.Square: g.DrawRectangle(null, pen, new Rect(c.X - r, c.Y - r, r * 2, r * 2)); break;
+            case MarkShape.Triangle:
+                var geo = new StreamGeometry();
+                using (var t = geo.Open())
+                {
+                    t.BeginFigure(new(c.X, c.Y - r), true);
+                    t.LineTo(new(c.X + r * 1.1, c.Y + r * .9));
+                    t.LineTo(new(c.X - r * 1.1, c.Y + r * .9));
+                    t.EndFigure(true);
+                }
+                g.DrawGeometry(brush, null, geo);
+                break;
+            default: g.FillRectangle(brush, new Rect(c.X - size * .4, c.Y - size * .4, size * .8, size * .8)); break;
+        }
     }
 
     private static int LabelStep(double size, double need) => size >= need ? 1 : size * 5 >= need ? 5 : 10;
@@ -225,7 +268,11 @@ public sealed class LeadframeView : Control
         // 小于 6 像素的移动按点击处理，避免手抖变成框选。
         if (Math.Abs(a.X - b.X) < 6 && Math.Abs(a.Y - b.Y) < 6)
         {
-            if (Hit(b) is { } one) UnitsSelected?.Invoke([one], true);
+            if (Hit(b) is { } one)
+            {
+                UnitsSelected?.Invoke([one], true);
+                PickCommand?.Execute(one);
+            }
             return;
         }
         var box = new Rect(a, b).Normalize();
