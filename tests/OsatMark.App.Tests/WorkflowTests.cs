@@ -106,15 +106,33 @@ public sealed class WorkflowTests : IDisposable
         Assert.NotEqual("", rp.Errors);
         (rp.Id, rp.Package, rp.Pins, rp.Jobs) = ("DEMO-QFN48", "QFN 7x7", "48", "401,403");
         Shot("08-recipe-basic");
-        _win.GetVisualDescendants().OfType<TabControl>().First().SelectedIndex = 2;
+        rp.Tab = 1;
+        rp.ReferenceFace = RecipePageViewModel.FaceChoices[1]; // 改基准面时各工程随之改变
+        Assert.All(rp.Processes, p => Assert.Equal((ResinFace.Down, ""), (p.Face.Value, p.Problem)));
+        Shot("20-recipe-numbering");
+        rp.ReferenceFace = RecipePageViewModel.FaceChoices[0];
+        rp.Tab = 3;
+        rp.Codes[2].ShapeChoice = RecipePageViewModel.ShapeChoices[1];
+        rp.Codes[3].ShapeChoice = RecipePageViewModel.ShapeChoices[2];
+        rp.Codes[4].ShapeChoice = RecipePageViewModel.ShapeChoices[3];
+        Shot("21-recipe-codes");
+        rp.Tab = 2;
         // WB 旋转 180°，MARK 翻面
         (rp.Processes[1].Notch, rp.Processes[1].Porous) = (RecipePageViewModel.NotchChoices[1], RecipePageViewModel.PorousChoices[1]);
         rp.Processes[4].Notch = RecipePageViewModel.NotchChoices[1];
-        rp.PreviewProcess = "WB";
+        Assert.Equal("", rp.Processes[1].Problem);
+        Assert.Contains("树脂面应朝下", rp.Processes[4].Problem); // 只反了一条边，必然是翻面
+        Shot("22-recipe-conflict");
+        await rp.PublishCommand.ExecuteAsync(null);
+        Assert.Contains("Mark：实物不可能", rp.Errors);
+        rp.Processes[4].Face = RecipePageViewModel.FaceChoices[1];
+        Assert.Equal("", rp.Processes[4].Problem);
         Click(Unit(35));
+        Assert.All(rp.Processes, p => Assert.Equal(35, p.Scene!.Highlight));
         Assert.Equal(35, rp.Picked);
         Assert.Contains("WB X32 Y8", rp.PickedText);
         Shot("09-recipe-orientation");
+        rp.Tab = 0;
         Click("检查并发布");
         await Answer("发布配方", "发布");
         await Until(() => rp.Notice.StartsWith("已发布"));

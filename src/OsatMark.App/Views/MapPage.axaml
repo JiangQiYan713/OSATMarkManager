@@ -88,7 +88,7 @@
                   <DataTemplate x:DataType="vm:CodeItem">
                     <Button Classes.active="{Binding Active}" Margin="0,0,6,6" Command="{Binding $parent[UserControl].((vm:MapPageViewModel)DataContext).PickCodeCommand}" CommandParameter="{Binding}">
                       <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Border Width="16" Height="16" CornerRadius="3" Background="{Binding Code.Color, Converter={x:Static v:ColorText.Brush}}" VerticalAlignment="Center" />
+                        <c:CodeSymbol Width="22" Height="22" Color="{Binding Code.Color}" Shape="{Binding Code.Shape}" VerticalAlignment="Center" />
                         <TextBlock Text="{Binding Text}" />
                       </StackPanel>
                     </Button>

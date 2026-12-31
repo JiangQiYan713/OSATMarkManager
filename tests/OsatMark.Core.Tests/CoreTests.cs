@@ -62,6 +62,32 @@ public class MappingTests
                     }
     }
 
+    [Theory]
+    [InlineData(NotchSide.Left, PorousSide.Top, false)]
+    [InlineData(NotchSide.Right, PorousSide.Bottom, false)]
+    [InlineData(NotchSide.Right, PorousSide.Top, true)]
+    [InlineData(NotchSide.Left, PorousSide.Bottom, true)]
+    public void Resin_face_must_match_edges(NotchSide n, PorousSide p, bool turned)
+    {
+        foreach (var reference in Enum.GetValues<ResinFace>())
+            foreach (var face in Enum.GetValues<ResinFace>())
+            {
+                var r = Make.Recipe(mark: new(n, p)) with { ReferenceFace = reference };
+                r = r with { Processes = r.Processes.Select(v => v.Key == "MARK" ? v with { Face = face } : v).ToList() };
+                Assert.Equal((face != reference) == turned, r.Validate().Count == 0);
+            }
+    }
+
+    [Fact]
+    public void Recipe_from_v0_1_loads_with_derived_face_and_fill_shape()
+    {
+        const string old = """{"schema":1,"id":"OLD","processes":[{"key":"MARK","name":"Mark","orientation":{"notch":"Right","porous":"Top"}}],"codes":[{"code":"011","name":"x","color":"#D64545"}]}""";
+        var r = System.Text.Json.JsonSerializer.Deserialize<Recipe>(old, JsonFile.Options)!;
+        Assert.Equal(ResinFace.Down, r.FaceOf(r.View("MARK")));
+        Assert.Null(r.FaceProblem(r.View("MARK")));
+        Assert.Equal(MarkShape.Fill, r.Codes[0].Shape);
+    }
+
     [Fact]
     public void Column_first_serpentine_order()
     {

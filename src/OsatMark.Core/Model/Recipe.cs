@@ -2,12 +2,22 @@ namespace OsatMark.Core.Model;
 
 public enum NotchSide { Left, Right }
 public enum PorousSide { Top, Bottom }
+/// <summary>从上方俯视 LF 时，树脂面在顶部还是底部。</summary>
+public enum ResinFace { Up, Down }
+/// <summary>不良单元的显示形状，只影响画面。</summary>
+public enum MarkShape { Fill, Triangle, Cross, Circle, Square }
 public enum Corner { TopLeft, TopRight, BottomLeft, BottomRight }
 
 /// <summary>LF 在某工程中的摆放方向。基准为缺口左、多孔边上。</summary>
 public sealed record Orientation(NotchSide Notch, PorousSide Porous)
 {
     public static readonly Orientation Reference = new(NotchSide.Left, PorousSide.Top);
+
+    /// <summary>
+    /// 旋转 180° 时缺口边与多孔边同时反向，树脂面不变；翻面时只有一条边反向。
+    /// 因此两条边已经决定了树脂面，人工填写的树脂面用于核对。
+    /// </summary>
+    public bool IsTurnedOver => (Notch == NotchSide.Right) != (Porous == PorousSide.Bottom);
 }
 
 /// <summary>编号规则：从哪个角开始、先沿行还是先沿列、是否蛇形。</summary>
@@ -28,6 +38,8 @@ public sealed record ProcessView
     public string Key { get; init; } = "";
     public string Name { get; init; } = "";
     public Orientation Orientation { get; init; } = Orientation.Reference;
+    /// <summary>旧配方没有此项，按方向推算。</summary>
+    public ResinFace? Face { get; init; }
     /// <summary>该工程坐标 (X1,Y1) 所在的角，只影响坐标标注。</summary>
     public Corner AxisOrigin { get; init; } = Corner.TopLeft;
     /// <summary>打标前是否要求该工程点过“确认完成”。</summary>
@@ -42,6 +54,7 @@ public sealed record UnitCode
     public string Process { get; init; } = "";
     public bool IsGood { get; init; }
     public string Color { get; init; } = "#9AA3AF";
+    public MarkShape Shape { get; init; } = MarkShape.Fill;
 }
 
 public sealed record Recipe
@@ -58,6 +71,8 @@ public sealed record Recipe
     public List<int> JobNos { get; init; } = [];
     public LeadframeLayout Layout { get; init; } = new();
     public NumberingRule Numbering { get; init; } = new();
+    /// <summary>基准方向（缺口左、多孔边上）时的树脂面。</summary>
+    public ResinFace ReferenceFace { get; init; } = ResinFace.Up;
     public List<ProcessView> Processes { get; init; } = [];
     /// <summary>laser 单元格 No.1 起的排列，以 MARK 视图为准。</summary>
     public NumberingRule LaserOrder { get; init; } = new();
@@ -68,6 +83,19 @@ public sealed record Recipe
     public ProcessView View(string process) =>
         Processes.FirstOrDefault(p => p.Key == process)
         ?? throw new UserFacingException($"配方 {Id} 未定义工程 {process} 的视图");
+
+    public static ResinFace ExpectedFace(ResinFace reference, Orientation o) =>
+        o.IsTurnedOver ? (reference == ResinFace.Up ? ResinFace.Down : ResinFace.Up) : reference;
+
+    public ResinFace FaceOf(ProcessView v) => v.Face ?? ExpectedFace(ReferenceFace, v.Orientation);
+
+    /// <summary>方向与树脂面矛盾时返回说明，否则为 null。</summary>
+    public string? FaceProblem(ProcessView v)
+    {
+        var expected = ExpectedFace(ReferenceFace, v.Orientation);
+        return FaceOf(v) == expected ? null
+            : $"实物不可能这样摆放：缺口{(v.Orientation.Notch == NotchSide.Left ? "左" : "右")}、多孔边{(v.Orientation.Porous == PorousSide.Top ? "上" : "下")}时，树脂面应朝{(expected == ResinFace.Up ? "上" : "下")}";
+    }
 
     public UnitCode? FindCode(string code) => Codes.FirstOrDefault(c => c.Code == code);
 
@@ -107,6 +135,7 @@ public sealed record Recipe
         if (Numbering.StartNo < 0) e.Add("起始编号不能为负数");
         foreach (var k in ProcessKeys.Front.Append(ProcessKeys.Mark))
             if (Processes.Count(p => p.Key == k) != 1) e.Add($"工程 {k} 必须且只能定义一次");
+        foreach (var v in Processes) if (FaceProblem(v) is { } p) e.Add($"{v.Name}：{p}");
         if (Codes.Any(c => string.IsNullOrWhiteSpace(c.Code) || string.IsNullOrWhiteSpace(c.Name))) e.Add("代码和名称不能为空");
         if (Codes.GroupBy(c => c.Code).Any(g => g.Count() > 1)) e.Add("单元格代码重复");
         if (Codes.Count(c => c.IsGood) != 1 || FindCode(GoodCode) is not { IsGood: true }) e.Add("必须保留 001=良品，且只能有一个良品代码");
