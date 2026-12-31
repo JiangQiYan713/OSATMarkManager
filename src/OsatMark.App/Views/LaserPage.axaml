@@ -33,7 +33,7 @@
         <TextBlock DockPanel.Dock="Top" Classes="h2" Text="通讯记录" Margin="0,0,0,10" />
         <ScrollViewer>
           <ItemsControl ItemsSource="{Binding Lines}">
-            <ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" FontFamily="Consolas, DejaVu Sans Mono, monospace, WenQuanYi Zen Hei" FontSize="13" Margin="0,0,0,6" /></DataTemplate></ItemsControl.ItemTemplate>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" FontFamily="{DynamicResource MonoFont}" FontSize="13" Margin="0,0,0,6" /></DataTemplate></ItemsControl.ItemTemplate>
           </ItemsControl>
         </ScrollViewer>
       </DockPanel>

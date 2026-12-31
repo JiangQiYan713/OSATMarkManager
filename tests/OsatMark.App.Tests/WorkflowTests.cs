@@ -96,6 +96,7 @@ public sealed class WorkflowTests : IDisposable
     {
         Start();
         Shot("01-identity");
+        Assert.Single(_win.FontFamily.FamilyNames); // 回退列表曾导致启动时长时间占满 CPU
 
         await Enter(Role.Admin, id: "ADMIN");
         Click("品种配方");

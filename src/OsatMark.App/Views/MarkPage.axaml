@@ -45,11 +45,11 @@
           <Grid ColumnDefinitions="*,14,220">
             <StackPanel>
               <TextBlock Classes="label" Text="将要发送的命令（1=打标，0=跳过）" />
-              <TextBox Text="{Binding Command, Mode=OneWay}" IsReadOnly="True" Focusable="False" TextWrapping="Wrap" Height="116" FontFamily="Consolas, DejaVu Sans Mono, monospace" FontSize="13" VerticalContentAlignment="Top" />
+              <TextBox Text="{Binding Command, Mode=OneWay}" IsReadOnly="True" Focusable="False" TextWrapping="Wrap" Height="116" FontFamily="{DynamicResource MonoFont}" FontSize="13" VerticalContentAlignment="Top" />
             </StackPanel>
             <StackPanel Grid.Column="2">
               <TextBlock Classes="label" Text="laser 返回值" />
-              <TextBox Text="{Binding Response, Mode=OneWay}" IsReadOnly="True" Focusable="False" TextWrapping="Wrap" Height="116" FontFamily="Consolas, DejaVu Sans Mono, monospace, WenQuanYi Zen Hei" FontSize="17" VerticalContentAlignment="Top" />
+              <TextBox Text="{Binding Response, Mode=OneWay}" IsReadOnly="True" Focusable="False" TextWrapping="Wrap" Height="116" FontFamily="{DynamicResource MonoFont}" FontSize="17" VerticalContentAlignment="Top" />
             </StackPanel>
           </Grid>
           <Panel Grid.Row="1" Margin="0,12,0,0">
